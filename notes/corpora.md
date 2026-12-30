@@ -5,8 +5,8 @@
 ## 插件带哪些数据
 
 - [基础词表](../fcitx5/data/words.tsv)有 88,069 组字词与无调读音。泉州读音和其他腔口读音并存。
-- [日常用词](../fcitx5/daily.txt)挑出 122 个不同字词，覆盖问候、约时间、吃饭、购物、上班和出行。有些单字读音只在基础词表的多字词里出现，如「我欲」中的「欲」读 beh。导出脚本会检查这些读音的出处。
-- [排序表](../fcitx5/data/priority.tsv)合并了日常词、原有常用字与试打词、两篇自编寓言的词和相邻关系。共 516 组字词与读音，其中 25 组补充了基础词表没有单列的读法。整份排序表约 9 KB。权重为手工设置。
+- [日常用词](../fcitx5/daily.txt)挑出 1,611 个不同字词，覆盖问候、家庭、饮食、购物、约时间、上班和出行等场景。有些单字读音只在基础词表的多字词里出现，如「我欲」中的「欲」读 beh。导出脚本会检查这些读音的出处。
+- [排序表](../fcitx5/data/priority.tsv)合并了日常词、原有常用字与试打词、两篇自编寓言的词和相邻关系。共 2,493 组字词与读音，其中 76 组补充了基础词表没有单列的读法，另含 1,263 对不重复的相邻词。整份排序表约 41 KB。未指定读音的单字会参考基础词表中含该读音的多字词条数，其余偏好由项目设置。
 - 个人词和选词次数留在用户自己的设备上。[桌面端说明](../fcitx5/README.md)列出了存放位置和清除方法。
 
 Fcitx 5 拼音也会组合未逐句收录的表达。libime 的[拼音词表](https://github.com/fcitx/libime/blob/master/src/libime/pinyin/pinyindictionary-text-format_zh.md)包含词、分音节的拼音和可选权重。[构建脚本](https://github.com/fcitx/libime/blob/master/data/CMakeLists.txt)分别编译系统词典和语言模型。其[读音匹配](https://github.com/fcitx/libime/blob/master/src/libime/pinyin/pinyindictionary.cpp)、[整句解码](https://github.com/fcitx/libime/blob/master/src/libime/pinyin/pinyincontext.cpp)和[本地用户词典与历史](https://github.com/fcitx/fcitx5-chinese-addons/blob/master/im/pinyin/pinyin.cpp)分别处理拼写、组合和个人偏好。E3 桌面插件目前只做末尾补全、按相邻词打分的组句和个人词频学习。
@@ -24,20 +24,23 @@ Fcitx 5 拼音也会组合未逐句收录的表达。libime 的[拼音词表](ht
 
 ## 试打结果
 
+[自编试打稿](daily-check.tsv)的 42 句用于回归测试。它们按项目现有字音编写，部分读音混用不同腔口，仍待母语者核音。试打稿与词表导出分开，未用作词频。首选命中从 33 句提高到 42 句，少打最后一键仍在前五项的从 23 句提高到 42 句。开发中根据这些例句调整过搭配，不能用它们估计用户实际输入的准确率。
+
 用 [MozTW 固定版本](https://github.com/moztw/cc0-sentences/tree/b473f2a3ee52920dce26d86cc02117479e257c18/nan-TW) 在空白个人词表和历史下测试。每一列为符合条件的行数，包括重复的行和单个词。选第一种台罗，去掉标点和声调，只测能按一字一音节对齐且能用 E3 编码的材料。
 
 | 材料 | 可编码 | 仅基础词表可拼出 | 加排序表后可拼出 | 首选完全命中 | 前五项命中 | 少打最后一键仍在前五项 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Common Voice 直接投稿 | 685 | 469 | 493 | 165 | 200 | 147 |
-| 《咱來學臺灣閩南語》两份文件合计 | 1,091 | 637 | 908 | 126 | 239 | 102 |
+| Common Voice 直接投稿 | 685 | 469 | 554 | 183 | 239 | 158 |
+| 《咱來學臺灣閩南語》两份文件合计 | 1,091 | 637 | 987 | 309 | 433 | 262 |
 
-「可拼出」只检查能否用一个或多个已知字词读音完整覆盖目标。候选命中还要求消耗全部按键，汉字逐字相同。「汝」与「你」按不同字计算。以教材为例，908 行可以拼出，其中 126 行直接排在首位，还有 782 行需改进消歧、切分或用字排序。已参考这些材料暴露的缺词来调整日常读音。这是开发时的台湾闽南语测试结果，不能据此估计泉州聊天的首选率。
+「可拼出」只检查能否用一个或多个已知字词读音完整覆盖目标。候选命中还要求消耗全部按键，汉字逐字相同。「汝」与「你」按不同字计算。与 122 词版本相比，Common Voice 的首选从 165 行提高到 183 行，教材从 126 行提高到 309 行。教材中还有 678 行可以逐词拼出但首选不对。已参考这些材料暴露的缺词来调整日常读音。这是开发时的台湾闽南语测试结果，不能据此估计泉州聊天的首选率。
 
 在仓库根目录运行下列命令即可复查。首次使用 `--fetch` 仅下载上述三个 MozTW 文件到本地 `.data/corpora/`，校验通过后可以离线重复运行。省略 `--decoder` 可只测词表覆盖。
 
 ```sh
 cmake -S fcitx5 -B build -DCMAKE_BUILD_TYPE=Release -DFCITX_INSTALL_USE_FCITX_SYS_PATHS=ON
 cmake --build build --target tsuanlo-evaluate
+python3 audit_corpus.py --daily-only --decoder build/tsuanlo-evaluate
 python3 audit_corpus.py --fetch --decoder build/tsuanlo-evaluate
 ```
 

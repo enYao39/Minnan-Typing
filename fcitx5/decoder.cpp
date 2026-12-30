@@ -12,7 +12,7 @@ using namespace std;
 
 namespace {
 constexpr unsigned MaxCount = 255;
-constexpr size_t BeamWidth = 3;
+constexpr size_t BeamWidth = 5; // Keep one candidate page of alternative paths.
 constexpr size_t CompletionLimit = 10;
 
 struct Path {
@@ -198,13 +198,24 @@ Conversion Decoder::convert(string_view keys, bool personalized) const {
         for (auto it = lowerBound(prefix); it != words_.end() && it->code.starts_with(prefix); ++it) {
             if (it->code == prefix || (it->personal && !personalized)) continue;
             bool extends = it->syllables > typed;
-            auto &prev = frames[start].front();
-            int missing = it->code.size() - prefix.size();
-            int score = cost(prev, *it) + 3 * missing;
+            // The best preceding word can depend on how the last syllable
+            // is completed, e.g. 會 before 落雨 rather than the homophone 的.
+            size_t id = it - words_.begin();
+            const auto *best = &frames[start].front();
+            int score = cost(*best, *it);
+            if (start && preceding_.contains(id)) {
+                for (const auto &prev : frames[start]) {
+                    int next = cost(prev, *it);
+                    if (next < score) {
+                        best = &prev;
+                        score = next;
+                    }
+                }
+            }
+            score += 3 * int(it->code.size() - prefix.size());
             if (start && result.complete && !full.empty() && score > full.front().cost + 12)
                 continue;
-            offer(extends ? longer : tails, {score, size_t(it - words_.begin()), &prev},
-                  CompletionLimit);
+            offer(extends ? longer : tails, {score, id, best}, CompletionLimit);
         }
     }
 

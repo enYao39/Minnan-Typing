@@ -1,4 +1,4 @@
-"""用 MozTW 的汉字和台罗对照文本检查 E3 桌面词表。只输出汇总统计。"""
+"""用自编试打句和 MozTW 的汉字台罗对照材料检查 E3 桌面词表。"""
 
 import argparse
 import hashlib
@@ -68,11 +68,33 @@ def covered(keys, target, entries, longest):
     return len(keys) in reachable
 
 
+def daily_pairs():
+    """Author-written regression cases stay separate from vocabulary export."""
+    for line in (ROOT / "notes/daily-check.tsv").read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        pair = aligned(*line.split("\t"))
+        if not pair:
+            raise ValueError(f"试打稿无法对齐 {line}")
+        yield pair
+
+
+def moztw_pairs(label, fetch):
+    for name in SOURCES:
+        if name.startswith(label):
+            for line in source_lines(name, fetch):
+                m = re.fullmatch(r"([^（）]+)（([^（）]+)）", line.strip())
+                if m and (pair := aligned(*m.groups())):
+                    yield pair
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="下载缺少的三个测试文件")
     parser.add_argument("--decoder", type=Path, help="tsuanlo-evaluate 的路径")
+    parser.add_argument("--daily-only", action="store_true", help="仅测试仓库自带的试打稿")
     args = parser.parse_args()
+
     def entries(name):
         return {
             tuple(row.split("\t")[:2])
@@ -82,15 +104,12 @@ def main():
     base = entries("words.tsv")
     words = base | entries("priority.tsv")
     longest = max(len(word) for _, word in words)
-    for label in ("common-voice", "Lan-Lai-Oh-Taigi"):
-        pairs = []
-        for name in SOURCES:
-            if not name.startswith(label):
-                continue
-            for line in source_lines(name, args.fetch):
-                m = re.fullmatch(r"([^（）]+)（([^（）]+)）", line.strip())
-                if m and (pair := aligned(*m.groups())):
-                    pairs.append(pair)
+    datasets = {"自编试打稿": daily_pairs()}
+    if not args.daily_only:
+        for label in ("common-voice", "Lan-Lai-Oh-Taigi"):
+            datasets[label] = moztw_pairs(label, args.fetch)
+    for label, samples in datasets.items():
+        pairs = list(samples)
         without = sum(covered(k, w, base, longest) for k, w in pairs)
         count = sum(covered(k, w, words, longest) for k, w in pairs)
         print(label, "可编码", len(pairs), "基础词表可拼出", without, "加入排序表后", count)

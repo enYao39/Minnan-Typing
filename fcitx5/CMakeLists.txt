@@ -9,7 +9,8 @@ target_link_libraries(tsuanlo PRIVATE Fcitx5::Core)
 install(TARGETS tsuanlo DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 install(FILES addon.conf DESTINATION "${FCITX_INSTALL_PKGDATADIR}/addon" RENAME tsuanlo.conf)
 install(FILES inputmethod.conf DESTINATION "${FCITX_INSTALL_PKGDATADIR}/inputmethod" RENAME tsuanlo.conf)
-install(FILES data/words.tsv data/syllables.tsv data/priority.tsv NOTICE.md LICENSE
+install(FILES data/words.tsv data/syllables.tsv data/priority.tsv data/simplified.tsv
+        data/OpenCC-LICENSE.txt NOTICE.md LICENSE
         DESTINATION "${FCITX_INSTALL_PKGDATADIR}/tsuanlo")
 
 add_executable(tsuanlo-smoke EXCLUDE_FROM_ALL smoke.cpp)

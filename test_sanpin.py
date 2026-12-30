@@ -167,6 +167,24 @@ class TestMixedAlternatives(unittest.TestCase):
             self.assertEqual(lexicon[term][0], word)
         self.assertGreater(len(lexicon["tsuan"]), 5)
 
+    def test_shared_character_pairs(self):
+        import json
+
+        from build_pages import FORMS, simplified_forms
+        from design import ROOT
+
+        page = (ROOT / "docs/index.html").read_text()
+        pairs = json.loads(page.split(FORMS)[1].split("</script>")[0])
+        self.assertEqual(pairs, simplified_forms())
+        self.assertEqual(
+            "來去食飯，北風佮日頭，囝仔袂曉。".translate(str.maketrans(pairs)),
+            "来去食饭，北风佮日头，囝仔袂晓。",
+        )
+        self.assertEqual(
+            (ROOT / "docs/OpenCC-LICENSE.txt").read_bytes(),
+            (ROOT / "fcitx5/data/OpenCC-LICENSE.txt").read_bytes(),
+        )
+
     def test_articles(self):
         import json
 

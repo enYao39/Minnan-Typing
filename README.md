@@ -21,6 +21,10 @@ E3 是一套基于台罗拼音的闽南语输入方案。每个音节用两个�
 
 ## 网页与桌面插件
 
+**繁简切换**　网页右上角点「繁 / 简」，Fcitx 5 按 `Ctrl+Alt+S` 或在输入法状态菜单勾选「简体字」。两端默认繁体，各自记住选择。输入 `lyqkzdyplu` 可试「來去食飯 / 来去食饭」。切换不改台罗、键码和词频，网页会同步更新跟打原文和已选文字。
+
+两端共用[单字对照表](fcitx5/data/simplified.tsv)。简体模式按字替换，不改词汇或语法。「佮」「袂」「囝」等无对应项的字保留原样。多个字可能简化为同一字，例如「麵」和「面」都显示为「面」。切回繁体时按原词表或练习原文恢复，不反推简体字的读音或写法。
+
 - **网页版**支持台罗输入、汉字选词和文章跟打。下载仓库后直接打开 [docs/index.html](docs/index.html) 即可离线使用。跟打时可显示逐字键码，练习目标词优先排列。自由输入时按词选择候选。
 - **[Fcitx 5 插件](fcitx5/)** 支持末尾补全、连续组句和本地词频学习。例如输入 `zcxzhlyqkzdyplu`，插件可整句选出「泉州來去食飯」，网页端需依次选出「泉州」「來去」「食飯」。
 
@@ -41,6 +45,8 @@ python3 build_pages.py
 python3 build_fcitx5.py
 python3 -m unittest
 ```
+
+修改繁简对照表后，用 `python3 build_pages.py` 更新离线页面，并重新安装插件数据。装有 Node.js 和 jsdom 时，可用 `node test_scripts.cjs` 测试网页繁简切换。
 
 从上游数据重建基础词表时，先运行 `python3 build_candidates.py --fetch`。键位设计和对照实验见 [E3 键表](mixed-columns.json)和[双拼、三拼与混拼对照实验](notes/experiments.md)。
 

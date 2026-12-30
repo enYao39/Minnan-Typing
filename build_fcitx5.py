@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import accumulate
 
 from build_candidates import COMMON, PREFERRED
@@ -40,16 +40,21 @@ def ranking_data(layout):
 
 
 def daily_words():
-    """Use only approved readings already attested in the offline lexicon."""
+    """Read words, optional per-syllable spellings and left contexts."""
     entries = {}
     for line in (ROOT / "fcitx5/daily.txt").read_text().splitlines():
         fields = line.partition("#")[0].split()
         if not fields:
             continue
-        word, _, sound = fields[0].partition("/")
-        if (word, sound) in entries or (sound and len(word) != 1):
+        word, slash, sound = fields[0].removeprefix("!").partition("/")
+        if (
+            not HAN.fullmatch(word)
+            or (word, sound) in entries
+            or (slash and not re.fullmatch("[a-z]+(-[a-z]+)*", sound))
+            or (sound and len(word) != len(sound.split("-")))
+        ):
             raise ValueError(line)
-        entries[word, sound] = fields[1:]
+        entries[word, sound] = (fields[0].startswith("!"), fields[1:])
     return entries
 
 
@@ -68,7 +73,7 @@ def export():
     weights, preceding = ranking_data(layout)
     daily = daily_words()
     choices_by_word = defaultdict(set)
-    verified = set()
+    support = Counter()
     rows = []
     for reading, choices in lexicon.items():
         sounds = tuple(reading.split("-"))
@@ -82,30 +87,47 @@ def export():
                 raise ValueError(item)
             rows.append(f"{keys}\t{word}\n")
             choices_by_word[word].add(keys)
-            # A spelling such as 欲 beh may occur only in compounds like 我欲.
-            for pair in zip(word, sounds):
-                if pair in daily:
-                    verified.add(pair)
+            # Count distinct dictionary contexts, not occurrences in speech.
+            if len(word) > 1:
+                support.update(set(zip(word, sounds)))
             if word in weights:
                 preceding.setdefault((keys, word), set())
-    preferred = set()
+    # Check explicit readings independently of the order of daily.txt. A new
+    # combination must have evidence for each syllable in the base dictionary.
+    marked = {}
     for word, sound in daily:
-        if sound:
-            if (word, sound) not in verified:
-                raise ValueError(f"基础词表缺少 {word} {sound}")
-            choices_by_word[word].add(code(sound, layout))
-    for (word, sound), before in daily.items():
+        if not sound:
+            continue
+        keys = ""
+        for ch, syllable in zip(word, sound.split("-")):
+            k = code(syllable, layout)
+            if k not in choices_by_word.get(ch, ()) and not support[ch, syllable]:
+                raise ValueError(f"基础词表缺少 {ch} {syllable}")
+            keys += k
+        marked[word, sound] = keys
+    for (word, _), keys in marked.items():
+        choices_by_word[word].add(keys)
+
+    preferred = {}
+    for (word, sound), (dominant, before) in daily.items():
         if any(w not in choices_by_word for w in [word, *before]):
             raise ValueError(f"日常搭配缺词 {word} {before}")
-        spellings = [code(sound, layout)] if sound else choices_by_word[word]
+        spellings = [marked[word, sound]] if sound else choices_by_word[word]
         for keys in spellings:
             preceding[keys, word].update(before)
-            preferred.add((keys, word))
+            weight = 14
+            if dominant:
+                weight = 16
+            elif not sound and len(word) == 1:
+                # A word like 衫 has distinct colloquial and literary readings.
+                count = support[word, syllables[keys]]
+                weight = min(12, 4 + count.bit_length())
+            preferred[keys, word] = max(preferred.get((keys, word), 0), weight)
 
-    # Hand-set preferences, not corpus frequencies.
+    # Ranking weights, not corpus frequencies.
     priority = []
     for (keys, word), before in sorted(preceding.items()):
-        weight = max(weights.get(word, 7), 14 if (keys, word) in preferred else 0)
+        weight = max(weights.get(word, 7), preferred.get((keys, word), 0))
         fields = (keys, word, str(weight), *sorted(before))
         priority.append("\t".join(fields) + "\n")
     return {

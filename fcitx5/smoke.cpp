@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include <fcitx/action.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/candidatelist.h>
 #include <fcitx/inputcontext.h>
@@ -6,6 +7,7 @@
 #include <fcitx/inputmethodmanager.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
+#include <fcitx/statusarea.h>
 #include <cstdlib>
 #include <iostream>
 using namespace fcitx;
@@ -38,8 +40,13 @@ int main(int argc, char **argv) {
     client.setCapabilityFlags(CapabilityFlag::Preedit);
     auto *entry = instance.inputMethodManager().entry("tsuanlo");
     check(entry, "register input method");
-    auto key = [&](KeySym sym) {
-        KeyEvent event(&client, Key(sym));
+    InputMethodActivatedEvent activated("tsuanlo", &client);
+    engine->activate(*entry, activated);
+    auto actions = client.statusArea().actions(StatusGroup::InputMethod);
+    check(actions.size() == 1 && actions.front()->isCheckable(), "script menu");
+    auto *script = actions.front();
+    auto key = [&](KeySym sym, KeyStates states = KeyStates()) {
+        KeyEvent event(&client, Key(sym, states));
         engine->keyEvent(*entry, event);
         check(event.accepted(), "key not accepted");
     };
@@ -54,6 +61,12 @@ int main(int argc, char **argv) {
                                             : std::string();
     };
     if (std::getenv("TSUANLO_TEST_RESTART")) {
+        check(script->isChecked(&client), "script preference persisted");
+        type("zdyplu");
+        check(choice() == "食饭", "simplified after restart");
+        script->activate(&client);
+        check(choice() == "食飯" && !script->isChecked(&client), "menu toggles back");
+        key(FcitxKey_Escape);
         type("liho");
         check(choice() == "汝好", "reloaded word preference");
         key(FcitxKey_Escape);
@@ -67,6 +80,7 @@ int main(int argc, char **argv) {
         std::cout << "Minnan Typing E3 restart test passed\n";
         return 0;
     }
+    check(!script->isChecked(&client), "traditional by default");
     type("z");
     check(preedit() == "ts" && !choice().empty(), "leading consonant");
     key(FcitxKey_Return);
@@ -88,25 +102,39 @@ int main(int argc, char **argv) {
     check(choice() == "泉州來去食飯", "complete a missing tail in a sentence");
     type("u");
     check(choice() == "泉州來去食飯" && choice(1) == "泉州", "sentence and prefix");
+    key(FcitxKey_s, KeyState::Ctrl_Alt);
+    check(choice() == "泉州来去食饭" && script->isChecked(&client), "live script toggle");
     key(FcitxKey_2);
     check(client.committed == "泉州" && preedit() == "lai-khir-tsiah-perng", "prefix");
     panel.candidateList()->candidate(0).select(&client);
-    check(client.committed == "泉州來去食飯" && preedit().empty(), "choose by mouse");
+    check(client.committed == "泉州来去食饭" && preedit().empty(), "choose by mouse");
+    script->activate(&client);
     type("kixoalivgclyqkzdyp");
     check(choice() == "今仔日我來去食飯", "long partial sentence");
     type("lu");
     key(FcitxKey_space);
-    check(client.committed == "泉州來去食飯今仔日我來去食飯" && preedit().empty(),
+    check(client.committed == "泉州来去食饭今仔日我來去食飯" && preedit().empty(),
           "single space commits more than 15 keys");
     client.committed.clear();
     type("kixoalivlkouoiubo");
     check(choice() == "今仔日汝有閒無", "everyday question");
+    key(FcitxKey_Escape);
+    type("lkkntdetlucu");
+    check(choice() == "汝幾點轉厝", "Quanzhou terng-tshu");
+    key(FcitxKey_Escape);
+    type("kixoalivoeloyh");
+    check(choice() == "今仔日會落雨", "reconsider homophone before completion");
+    key(FcitxKey_Escape);
+    type("gcblybxzivkixh");
+    check(choice() == "我卜買一斤魚", "quantity and partial final word");
     key(FcitxKey_Escape);
     type("lkbeyqkzcxzh");
     check(choice() == "汝欲去泉州", "single reading from a compound");
     key(FcitxKey_Escape);
     type("ouzivkaupaihcukaylivdtsaazia");
     check(choice() == "有一工北風佮日頭相爭", "annotated reading");
+    key(FcitxKey_s, KeyState::Ctrl_Alt);
+    check(choice() == "有一工北风佮日头相争", "preserve unpaired Hanzi");
     key(FcitxKey_Escape);
     type("zcxzhx");
     check(preedit() == "tsuan-[zhx]" && choice() == "泉", "invalid suffix");

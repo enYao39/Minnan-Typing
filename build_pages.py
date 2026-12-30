@@ -9,6 +9,17 @@ from design import HAN, ROOT, code, syllabify
 from sanpin import decode, make_layout
 
 START = '<script type="application/json" id="articles">'
+FORMS = '<script type="application/json" id="simplified">'
+
+
+def simplified_forms():
+    pairs = {}
+    for row in (ROOT / "fcitx5/data/simplified.tsv").read_text().splitlines():
+        source, target = row.split("\t")
+        if len(source) != 1 or len(target) != 1 or source == target or source in pairs:
+            raise ValueError(f"Invalid character pair: {row}")
+        pairs[source] = target
+    return pairs
 
 
 def untoned(roman):
@@ -104,15 +115,23 @@ def main():
         "<", r"\u003c"
     )
     page = prefix + START + data + "</script>" + remaining.split("</script>", 1)[1]
+    prefix, remaining = page.split(FORMS)
+    data = json.dumps(simplified_forms(), ensure_ascii=False, separators=(",", ":"))
+    page = prefix + FORMS + data + "</script>" + remaining.split("</script>", 1)[1]
     path.write_text(page)
-    for src, dest in (("LICENSE", "LICENSE.txt"), ("NOTICE.md", "NOTICE.md")):
+    licenses = {
+        "LICENSE": "LICENSE.txt",
+        "NOTICE.md": "NOTICE.md",
+        "fcitx5/data/OpenCC-LICENSE.txt": "OpenCC-LICENSE.txt",
+    }
+    for src, dest in licenses.items():
         (ROOT / "docs" / dest).write_bytes((ROOT / src).read_bytes())
     with ZipFile(
         ROOT / "minnan-typing-pages.zip", "w", compression=ZIP_DEFLATED
     ) as bundle:
         bundle.writestr("index.html", page)
         bundle.writestr(".nojekyll", "")
-        for name in ("LICENSE.txt", "NOTICE.md"):
+        for name in licenses.values():
             bundle.write(ROOT / "docs" / name, name)
     print(
         [

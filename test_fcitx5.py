@@ -1,6 +1,6 @@
 import unittest
 
-from audit_corpus import aligned, covered
+from audit_corpus import aligned, covered, daily_pairs
 from build_fcitx5 import export
 from design import ROOT
 
@@ -31,6 +31,22 @@ class Fcitx5Test(unittest.TestCase):
         self.assertIn("汝", priorities["bey", "欲"])
         self.assertIn("來去", priorities["zdyplu", "食飯"])
         self.assertNotIn(("kixoalivlkouoiubo", "今仔日汝有閒無"), priorities)
+
+        self.assertIn("幾點", priorities["tlucu", "轉厝"])
+        self.assertIn("幾點", priorities["twcu", "轉厝"])
+        self.assertIn("斤", priorities["hk", "魚"])
+
+    def test_daily_phrases_are_composable(self):
+        words = set()
+        for name in ("words.tsv", "priority.tsv"):
+            for row in (ROOT / "fcitx5/data" / name).read_text().splitlines():
+                keys, word, *_ = row.split("\t")
+                words.add((keys, word))
+        pairs = list(daily_pairs())
+        self.assertTrue(pairs)
+        longest = max(len(word) for _, word in words)
+        for keys, text in pairs:
+            self.assertTrue(covered(keys, text, words, longest), text)
 
     def test_corpus_alignment(self):
         pair = aligned("泉州！", "Tsuân-tsiu! | tsuan-tsiu")

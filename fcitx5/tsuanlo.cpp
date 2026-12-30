@@ -2,6 +2,8 @@
 #include "decoder.h"
 #include <fcitx-utils/fs.h>
 #include <fcitx-utils/log.h>
+#include <fcitx-utils/utf8.h>
+#include <fcitx/action.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/candidatelist.h>
@@ -11,6 +13,8 @@
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
+#include <fcitx/statusarea.h>
+#include <fcitx/userinterfacemanager.h>
 #if __has_include(<fcitx-utils/standardpaths.h>)
 #include <fcitx-utils/standardpaths.h>
 #define TSUANLO_NEW_PATHS
@@ -24,6 +28,8 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace {
 using namespace fcitx;
@@ -37,6 +43,38 @@ using Paths = StandardPath;
 constexpr auto PkgData = StandardPath::Type::PkgData;
 #endif
 constexpr char History[] = "tsuanlo/user.history.tsv";
+constexpr char Script[] = "tsuanlo/script";
+
+using Forms = unordered_map<uint32_t, string>;
+
+Forms loadForms() {
+    ifstream file(Paths::global().locate(PkgData, "tsuanlo/simplified.tsv"));
+    Forms forms;
+    string from, to;
+    while (file >> from >> to) {
+        if (utf8::lengthValidated(from) == 1 && utf8::lengthValidated(to) == 1)
+            forms.emplace(utf8::getChar(from), to);
+    }
+    if (forms.empty()) FCITX_WARN() << "Minnan Typing E3: missing character pairs";
+    return forms;
+}
+
+string simplify(const Forms &forms, const string &text) {
+    string result;
+    for (auto c : utf8::MakeUTF8CharRange(text)) {
+        auto it = forms.find(c);
+        result += it == forms.end() ? utf8::UCS4ToUTF8(c) : it->second;
+    }
+    return result;
+}
+
+bool loadScript() {
+    filesystem::path dir = Paths::global().userDirectory(PkgData);
+    if (dir.empty()) return false;
+    ifstream file(dir / Script);
+    string script;
+    return getline(file, script) && script == "simplified";
+}
 
 tsuanlo::Decoder loadDecoder() {
     auto &paths = Paths::global();
@@ -54,10 +92,10 @@ tsuanlo::Decoder loadDecoder() {
 
 // StandardPaths::safeSave applies the process umask to the final file.
 // Keep the temporary file's owner-only mode when replacing personal data.
-bool saveHistory(string_view data) {
+bool saveUserFile(const char *name, string_view data) {
     filesystem::path dir = Paths::global().userDirectory(PkgData);
     if (dir.empty()) return false;
-    auto path = dir / History;
+    auto path = dir / name;
     error_code error;
     filesystem::create_directories(path.parent_path(), error);
     if (error) return false;
@@ -100,7 +138,21 @@ private:
 class Engine final : public InputMethodEngine {
     FactoryFor<State> state_{[](InputContext &) { return new State; }};
     tsuanlo::Decoder decoder_ = loadDecoder();
+    const Forms forms_ = loadForms();
+    bool simplified_ = loadScript();
+    SimpleAction scriptAction_;
     bool dirty_ = false;
+
+    void toggleScript(InputContext *ic) {
+        simplified_ = !simplified_;
+        scriptAction_.setChecked(simplified_);
+        if (!saveUserFile(Script, simplified_ ? "simplified\n" : "traditional\n"))
+            FCITX_WARN() << "Minnan Typing E3: cannot save character preference";
+        if (ic) {
+            scriptAction_.update(ic);
+            refresh(ic);
+        }
+    }
 
     void refresh(InputContext *ic) {
         auto &panel = ic->inputPanel();
@@ -122,8 +174,15 @@ class Engine final : public InputMethodEngine {
             list->setPageSize(5);
             list->setSelectionKey(Key::keyListFromString("1 2 3 4 5"));
             list->setCursorPositionAfterPaging(CursorPositionAfterPaging::ResetToFirst);
-            for (auto &item : result.candidates)
+            // Only change output. Word IDs still refer to the original history entries.
+            unordered_set<string> seen;
+            for (auto &item : result.candidates) {
+                if (simplified_) {
+                    item.text = simplify(forms_, item.text);
+                    if (!seen.insert(item.text).second) continue;
+                }
                 list->append<Choice>(this, std::move(item));
+            }
             list->setGlobalCursorIndex(0);
             panel.setCandidateList(move(list));
         }
@@ -134,11 +193,21 @@ class Engine final : public InputMethodEngine {
 public:
     explicit Engine(Instance *instance) {
         instance->inputContextManager().registerProperty("tsuanlo", &state_);
+        scriptAction_.setCheckable(true);
+        scriptAction_.setChecked(simplified_);
+        scriptAction_.setShortText("简体字 (Ctrl+Alt+S)");
+        scriptAction_.connect<SimpleAction::Activated>(
+            [this](InputContext *ic) { toggleScript(ic); });
+        instance->userInterfaceManager().registerAction("tsuanlo-simplified", &scriptAction_);
+    }
+
+    void activate(const InputMethodEntry &, InputContextEvent &event) override {
+        event.inputContext()->statusArea().addAction(StatusGroup::InputMethod, &scriptAction_);
     }
 
     void save() override {
         if (!dirty_) return;
-        if (saveHistory(decoder_.history())) dirty_ = false;
+        if (saveUserFile(History, decoder_.history())) dirty_ = false;
         else FCITX_WARN() << "Minnan Typing E3: cannot save word counts";
     }
 
@@ -168,7 +237,11 @@ public:
         auto *ic = event.inputContext();
         auto &s = *ic->propertyFor(&state_);
         auto list = ic->inputPanel().candidateList();
-        if (!key.states() && key.isLAZ()) {
+        if (key.check(FcitxKey_S, KeyState::Ctrl_Alt)) {
+            event.filterAndAccept();
+            toggleScript(ic);
+            return;
+        } else if (!key.states() && key.isLAZ()) {
             s.keys += static_cast<char>(key.sym());
         } else if (s.keys.empty()) {
             return;

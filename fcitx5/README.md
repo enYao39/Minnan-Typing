@@ -6,7 +6,7 @@
 
 如果拿到的是 `minnan-typing-fcitx5-fedora45-x86_64.tar.gz`，包内 `usr/` 是已编译的安装目录，`source/` 是配套源码。它面向 Fedora 45 x86_64、Fcitx 5.1.25。其他环境请按下一节从源码构建。
 
-解压后进入含有 `usr/` 和 `source/` 的目录。先用 `find usr -type f` 核对八个文件。以下命令安装到系统目录，会覆盖相同名称的旧版本。安装完成后按下文「安装和启用」的第 2 步继续。卸载时可对照这八个文件的路径。
+解压后进入含有 `usr/` 和 `source/` 的目录。先用 `find usr -type f` 核对安装清单。以下命令安装到系统目录，会覆盖相同名称的旧版本。安装完成后按下文「安装和启用」的第 2 步继续。卸载时可对照清单中的路径。
 
 ```sh
 sudo install -Dm755 usr/lib64/fcitx5/libtsuanlo.so /usr/lib64/fcitx5/libtsuanlo.so
@@ -40,6 +40,7 @@ sh test.sh build
 | 操作 | 按键 |
 | --- | --- |
 | 输入键码 | 英文小写字母，连续输入即可 |
+| 切换繁体和简体 | Ctrl+Alt+S，或输入法状态菜单中的「简体字」 |
 | 选本页首项 | 空格 |
 | 选本页指定项 | 1 至 5，或点选候选 |
 | 上一页、下一页 | 减号、等号，或 PageUp、PageDown |
@@ -47,12 +48,20 @@ sh test.sh build
 | 取消本次输入 | Esc |
 | 直接上屏已拼完整的无调台罗 | Enter |
 
+## 繁简切换
+
+默认使用繁体。输入 `zcxzhlyqkzdyplu` 后按 `Ctrl+Alt+S`，首选会在「泉州來去食飯」和「泉州来去食饭」之间切换，按空格上屏当前字形。切换会刷新候选，保留未选的键码，不修改已经发送给应用的文字。两种字形共用学习记录。
+
+`data/simplified.tsv` 每行用制表符分隔原字和简体字，未列出的字原样输出。插件只做单字替换，不需要安装 OpenCC。字形偏好保存在个人词表目录的 `script` 文件中。
+
 ## 试打日常对话
 
 | 按键 | 新用户可试的首选 |
 | --- | --- |
 | `zcxz` | 泉州（末音节只打了声母） |
 | `gcsizcxzhlau` | 我是泉州人 |
+| `lkkntdetlucu` | 汝幾點轉厝 |
+| `kixoalivoeloyh` | 今仔日會落雨（末音节只打了声母） |
 | `kixoalivlkouoiubo` | 今仔日汝有閒無 |
 | `kixoalivgclyqkzdyplu` | 今仔日我來去食飯 |
 
@@ -76,6 +85,6 @@ sh test.sh build
 
 `data/syllables.tsv` 保存键串到台罗的映射，单键行用于显示未完成的声母。`data/words.tsv` 保存键串和汉字，同码行保留基础顺序。`data/priority.tsv` 保存键串、汉字、初始权重和可选的前词列表。权重由项目设置，不代表实际使用次数。
 
-用完整仓库维护日常词时，先编辑 [daily.txt](daily.txt)，再在仓库根目录执行 `python3 build_fcitx5.py` 并重新安装数据。可直接填基础词表已有的词，也可以用 `欲/beh` 指定在多字词中出现过的单字读音。后面每个词都可独立出现在它前面。构建插件无需重新生成词表。
+用完整仓库维护日常词时，先编辑 [daily.txt](daily.txt)，再在仓库根目录执行 `python3 build_fcitx5.py` 并重新安装数据。每行第一个词是目标，后面列出常见前词。可直接填基础词表已有的词，也可以用 `欲/beh` 或 `轉厝/terng-tshu` 指定读音。导出时逐字检查读音是否有词表依据。组合试读仍需本地核音。`!` 前缀用于优先显示某个同音词。构建插件无需重新生成词表。
 
 代码许可见 [LICENSE](LICENSE)，词表署名及许可见 [NOTICE.md](NOTICE.md)。

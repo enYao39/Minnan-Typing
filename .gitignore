@@ -2,7 +2,9 @@
 __pycache__/
 .ruff_cache/
 personal.tsv
+user.history.tsv
 
 build/
 *.zip
+minnan-typing-fcitx5-*.tar.gz
 tsuanlo-fcitx5-*.tar.gz

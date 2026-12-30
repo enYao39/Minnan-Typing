@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from design import HAN, ROOT, code, syllabify
@@ -10,36 +11,75 @@ from sanpin import decode, make_layout
 START = '<script type="application/json" id="articles">'
 
 
+def untoned(roman):
+    raw = unicodedata.normalize("NFD", roman.lower())
+    plain = "".join(c for c in raw if not unicodedata.combining(c))
+    return re.sub("-+", "-", " ".join(plain.split()))
+
+
+def compile_line(text, roman, layout, gloss="", groups=None):
+    plain = untoned(roman)
+    readings = syllabify(plain)
+    keys = [code(s, layout) for s in readings]
+    chars = "".join(HAN.findall(text))
+    units = groups or list(chars)
+    if "".join(units) != chars or len(units) != len(keys) or not keys:
+        raise ValueError(text)
+    if decode("".join(keys), "mixed", layout) != readings:
+        raise ValueError(roman)
+    words = []
+    at = 0
+    for part in plain.split():
+        length = len(part.split("-"))
+        words.append(["".join(units[at : at + length]), part])
+        at += length
+    line = {
+        "text": text,
+        "roman": plain,
+        "gloss": gloss,
+        "readings": list(readings),
+        "keys": keys,
+        "words": words,
+    }
+    if groups:
+        line["groups"] = groups
+    if roman != plain:
+        line["original"] = roman
+    return line
+
+
 def compile_books():
     layout = make_layout("mixed", json.loads((ROOT / "mixed-columns.json").read_text()))
     books = json.loads((ROOT / "articles.json").read_text())
+    for rhyme in json.loads((ROOT / "rhymes.json").read_text()):
+        books.append({**rhyme, "rhyme": True})
     for book in books:
-        compiled = []
-        for text, roman, gloss in book["lines"]:
-            readings = syllabify(roman)
-            keys = [code(s, layout) for s in readings]
-            if len("".join(HAN.findall(text))) != len(keys) or not keys:
-                raise ValueError(text)
-            if decode("".join(keys), "mixed", layout) != readings:
-                raise ValueError(roman)
-            words = []
-            at = 0
-            chars = "".join(HAN.findall(text))
-            for part in roman.split():
-                length = len(part.split("-"))
-                words.append([chars[at : at + length], part])
-                at += length
-            compiled.append(
-                {
-                    "text": text,
-                    "roman": roman,
-                    "gloss": gloss,
-                    "readings": list(readings),
-                    "keys": keys,
-                    "words": words,
-                }
-            )
-        book["lines"] = compiled
+        book["lines"] = [
+            compile_line(text, roman, layout, gloss)
+            for text, roman, gloss in book["lines"]
+        ]
+    for song in json.loads((ROOT / "songs.json").read_text()):
+        lines = []
+        for text, roman, *times in song["lines"]:
+            groups = song.get("contractions", {}).get(text)
+            line = compile_line(text, roman, layout, groups=groups)
+            if times:
+                for stamp in times[0].split():
+                    if not re.fullmatch(r"\d{2}:[0-5]\d\.\d{2}", stamp):
+                        raise ValueError(stamp)
+                    lines.append(dict(line, stamp=stamp))
+            else:
+                lines.append(line)
+        lines.sort(key=lambda line: line.get("stamp", ""))
+        books.append(
+            {
+                "title": song["title"],
+                "artist": song["artist"],
+                "song": True,
+                "credit": song["artist"] + " · " + song["note"],
+                "lines": lines,
+            }
+        )
     return books
 
 
@@ -49,6 +89,10 @@ def main():
     page = path.read_text()
     lexicon = json.loads(page.split('id="lexicon">')[1].split("</script>")[0])
     for book in books:
+        # Lyrics and oral rhymes can use phonetic loan characters. Their guided candidates
+        # belong only to this text and never enter the general dictionary.
+        if book.get("song") or book.get("rhyme"):
+            continue
         for line in book["lines"]:
             for ch, s in zip("".join(HAN.findall(line["text"])), line["readings"]):
                 if not any(
@@ -63,7 +107,9 @@ def main():
     path.write_text(page)
     for src, dest in (("LICENSE", "LICENSE.txt"), ("NOTICE.md", "NOTICE.md")):
         (ROOT / "docs" / dest).write_bytes((ROOT / src).read_bytes())
-    with ZipFile(ROOT / "tsuanlo-pages.zip", "w", compression=ZIP_DEFLATED) as bundle:
+    with ZipFile(
+        ROOT / "minnan-typing-pages.zip", "w", compression=ZIP_DEFLATED
+    ) as bundle:
         bundle.writestr("index.html", page)
         bundle.writestr(".nojekyll", "")
         for name in ("LICENSE.txt", "NOTICE.md"):

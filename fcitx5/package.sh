@@ -9,5 +9,16 @@ cmake --build "$build"
 DESTDIR="$tmp" cmake --install "$build"
 test -f "$tmp/usr/lib64/fcitx5/libtsuanlo.so"
 test -f "$tmp/usr/share/fcitx5/tsuanlo/words.tsv"
-git archive --format=tar HEAD | tar -xf - -C "$tmp" --one-top-level=source
-tar -czf tsuanlo-fcitx5-fedora45-x86_64.tar.gz -C "$tmp" usr source
+test -f "$tmp/usr/share/fcitx5/tsuanlo/priority.tsv"
+# Ship the sources actually built, including local changes. Keep the web
+# exercises, experimental corpora and personal dictionaries out of this package.
+src="$tmp/source/fcitx5"
+mkdir -p "$src/data"
+(
+    cd fcitx5
+    cp CMakeLists.txt LICENSE NOTICE.md README.md addon.conf inputmethod.conf \
+        tsuanlo.cpp decoder.cpp decoder.h smoke.cpp evaluate.cpp daily.txt \
+        package.sh test.sh "$src/"
+    cp data/syllables.tsv data/words.tsv data/priority.tsv "$src/data/"
+)
+tar -czf minnan-typing-fcitx5-fedora45-x86_64.tar.gz -C "$tmp" usr source

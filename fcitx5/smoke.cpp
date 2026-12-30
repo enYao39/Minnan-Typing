@@ -6,6 +6,7 @@
 #include <fcitx/inputmethodmanager.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
+#include <cstdlib>
 #include <iostream>
 using namespace fcitx;
 
@@ -47,32 +48,94 @@ int main(int argc, char **argv) {
     };
     auto &panel = client.inputPanel();
     auto preedit = [&]() { return panel.clientPreedit().toString(); };
+    auto choice = [&](int index = 0) {
+        auto list = panel.candidateList();
+        return list && index < list->size() ? list->candidate(index).text().toString()
+                                            : std::string();
+    };
+    if (std::getenv("TSUANLO_TEST_RESTART")) {
+        type("liho");
+        check(choice() == "汝好", "reloaded word preference");
+        key(FcitxKey_Escape);
+        type("zcxzhlix");
+        check(choice() == "泉州人", "personal dictionary");
+        key(FcitxKey_Escape);
+        client.setCapabilityFlags(CapabilityFlag::Sensitive);
+        type("zcxzhlix");
+        check(choice() == "泉州恁", "sensitive field ignores personal dictionary");
+        key(FcitxKey_Escape);
+        std::cout << "Minnan Typing E3 restart test passed\n";
+        return 0;
+    }
     type("z");
-    check(preedit() == "ts", "leading consonant");
+    check(preedit() == "ts" && !choice().empty(), "leading consonant");
+    key(FcitxKey_Return);
+    check(client.committed.empty() && preedit() == "ts", "no incomplete romanization");
     type("c");
-    check(preedit() == "tsua", "vowel");
-    type("xzh");
+    check(preedit() == "tsua" && choice() == "蛇", "exact before completion");
+    type("xz");
+    check(preedit() == "tsuan-ts" && choice() == "泉州", "partial word");
+    key(FcitxKey_space);
+    check(client.committed == "泉州" && preedit().empty(), "commit completion");
+    client.committed.clear();
+    type("zcxzh");
     check(preedit() == "tsuan-tsiu", "inline romanization");
-    check(panel.candidateList() && panel.candidateList()->candidate(0).text().toString() == "泉州", "Hanzi only");
+    check(choice() == "泉州", "Hanzi only");
     key(FcitxKey_equal);
     check(panel.candidateList()->toPageable()->hasPrev(), "page down");
     key(FcitxKey_minus);
-    type("lyqkzdyplu");
-    key(FcitxKey_space);
+    type("lyqkzdypl");
+    check(choice() == "泉州來去食飯", "complete a missing tail in a sentence");
+    type("u");
+    check(choice() == "泉州來去食飯" && choice(1) == "泉州", "sentence and prefix");
+    key(FcitxKey_2);
     check(client.committed == "泉州" && preedit() == "lai-khir-tsiah-perng", "prefix");
-    key(FcitxKey_1);
     panel.candidateList()->candidate(0).select(&client);
-    check(client.committed == "泉州來去食飯" && preedit().empty(), "choose by number and mouse");
+    check(client.committed == "泉州來去食飯" && preedit().empty(), "choose by mouse");
+    type("kixoalivgclyqkzdyp");
+    check(choice() == "今仔日我來去食飯", "long partial sentence");
+    type("lu");
+    key(FcitxKey_space);
+    check(client.committed == "泉州來去食飯今仔日我來去食飯" && preedit().empty(),
+          "single space commits more than 15 keys");
+    client.committed.clear();
+    type("kixoalivlkouoiubo");
+    check(choice() == "今仔日汝有閒無", "everyday question");
+    key(FcitxKey_Escape);
+    type("lkbeyqkzcxzh");
+    check(choice() == "汝欲去泉州", "single reading from a compound");
+    key(FcitxKey_Escape);
+    type("ouzivkaupaihcukaylivdtsaazia");
+    check(choice() == "有一工北風佮日頭相爭", "annotated reading");
+    key(FcitxKey_Escape);
+    type("zcxzhx");
+    check(preedit() == "tsuan-[zhx]" && choice() == "泉", "invalid suffix");
+    key(FcitxKey_BackSpace);
+    check(choice() == "泉州", "recover after backspace");
+    key(FcitxKey_Escape);
     type("sfa");
     key(FcitxKey_BackSpace);
-    check(preedit() == "s…nnh", "partial special ending");
+    check(preedit() == "s…nnh" && !choice().empty(), "partial special ending");
     key(FcitxKey_Escape);
     type("zcxzh");
     key(FcitxKey_Return);
-    check(client.committed == "泉州來去食飯tsuan-tsiu", "commit romanization");
+    check(client.committed == "tsuan-tsiu", "commit romanization");
+    type("liho");
+    check(choice() == "你好" && choice(1) == "汝好", "original order");
+    key(FcitxKey_2);
+    type("liho");
+    check(choice() == "汝好", "learn a choice");
+    key(FcitxKey_Escape);
+    for (auto flag : {CapabilityFlag::Password, CapabilityFlag::Sensitive}) {
+        client.setCapabilityFlags(flag);
+        type("liho");
+        check(choice() == "你好", "private input ignores history");
+        key(FcitxKey_1);
+    }
+    engine->save();
     client.setCapabilityFlags(CapabilityFlags());
     type("pjl");
     check(panel.preedit().toString() == "perngh", "fallback preedit");
     key(FcitxKey_Escape);
-    std::cout << "Tsuanlo E3 smoke test passed\n";
+    std::cout << "Minnan Typing E3 smoke test passed\n";
 }

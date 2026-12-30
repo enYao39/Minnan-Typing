@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "decoder.h"
+#include <fcitx-utils/fs.h>
+#include <fcitx-utils/log.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/candidatelist.h>
@@ -15,14 +18,66 @@
 #ifndef TSUANLO_NEW_PATHS
 #include <fcitx-utils/standardpath.h>
 #endif
+#include <fcntl.h>
+#include <unistd.h>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <string>
-#include <unordered_map>
-#include <vector>
 
 namespace {
 using namespace fcitx;
 using namespace std;
+
+#ifdef TSUANLO_NEW_PATHS
+using Paths = StandardPaths;
+constexpr auto PkgData = StandardPathsType::PkgData;
+#else
+using Paths = StandardPath;
+constexpr auto PkgData = StandardPath::Type::PkgData;
+#endif
+constexpr char History[] = "tsuanlo/user.history.tsv";
+
+tsuanlo::Decoder loadDecoder() {
+    auto &paths = Paths::global();
+    ifstream sounds(paths.locate(PkgData, "tsuanlo/syllables.tsv"));
+    ifstream words(paths.locate(PkgData, "tsuanlo/words.tsv"));
+    ifstream priority(paths.locate(PkgData, "tsuanlo/priority.tsv"));
+    filesystem::path dir = paths.userDirectory(PkgData);
+    ifstream personal, history;
+    if (!dir.empty()) {
+        personal.open(dir / "tsuanlo/personal.tsv");
+        history.open(dir / History);
+    }
+    return {sounds, words, priority, personal, history};
+}
+
+// StandardPaths::safeSave applies the process umask to the final file.
+// Keep the temporary file's owner-only mode when replacing personal data.
+bool saveHistory(string_view data) {
+    filesystem::path dir = Paths::global().userDirectory(PkgData);
+    if (dir.empty()) return false;
+    auto path = dir / History;
+    error_code error;
+    filesystem::create_directories(path.parent_path(), error);
+    if (error) return false;
+    string tmp = path.string() + ".XXXXXX";
+    int fd = mkostemp(tmp.data(), O_CLOEXEC);
+    if (fd < 0) return false;
+    while (!data.empty()) {
+        auto n = fs::safeWrite(fd, data.data(), data.size());
+        if (n <= 0) break;
+        data.remove_prefix(n);
+    }
+    if (close(fd) == 0 && data.empty() && rename(tmp.c_str(), path.c_str()) == 0)
+        return true;
+    unlink(tmp.c_str());
+    return false;
+}
+
+bool personalized(InputContext *ic) {
+    return !ic->capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive);
+}
 
 struct State : InputContextProperty {
     string keys;
@@ -33,62 +88,27 @@ struct State : InputContextProperty {
 class Engine;
 class Choice final : public CandidateWord {
 public:
-    Choice(Engine *engine, size_t length, const string &word)
-        : CandidateWord(Text(word)), engine_(engine), length_(length) {}
+    Choice(Engine *engine, tsuanlo::Candidate item)
+        : CandidateWord(Text(item.text)), engine_(engine), item_(std::move(item)) {}
     void select(InputContext *ic) const override;
 
 private:
     Engine *engine_;
-    size_t length_;
+    tsuanlo::Candidate item_;
 };
 
 class Engine final : public InputMethodEngine {
     FactoryFor<State> state_{[](InputContext &) { return new State; }};
-    unordered_map<string, string> sounds_;
-    unordered_map<string, vector<string>> words_;
-
-    static ifstream openData(const string &name) {
-#ifdef TSUANLO_NEW_PATHS
-        return ifstream(StandardPaths::global().locate(
-            StandardPathsType::PkgData, "tsuanlo/" + name));
-#else
-        return ifstream(StandardPath::global().locate(
-            StandardPath::Type::PkgData, "tsuanlo/" + name));
-#endif
-    }
+    tsuanlo::Decoder decoder_ = loadDecoder();
+    bool dirty_ = false;
 
     void refresh(InputContext *ic) {
         auto &panel = ic->inputPanel();
         panel.reset();
         auto &s = *ic->propertyFor(&state_);
-        s.roman.clear();
-        s.complete = !s.keys.empty();
-        vector<size_t> ends;
-        // A third key belongs to this syllable iff it is a tail or
-        // the preceding key is the special nnh/ngh marker.
-        for (size_t at = 0; at < s.keys.size();) {
-            if (at) s.roman += '-';
-            string code = s.keys.substr(at, 2);
-            bool special = code.size() == 2 && (code[1] == 'f' || code[1] == 'j');
-            if (at + 2 < s.keys.size() &&
-                (special || string_view("aeiruvxy").find(s.keys[at+2]) != string_view::npos))
-                code += s.keys[at+2];
-            at += code.size();
-            auto it = sounds_.find(code);
-            if (special && code.size() == 2 && sounds_.count(code.substr(0, 1))) {
-                s.roman += sounds_.at(code.substr(0, 1)) +
-                           (code[1] == 'f' ? "…nnh" : "…ngh");
-                s.complete = false;
-            } else if (it == sounds_.end()) {
-                s.roman += "[" + s.keys.substr(at - code.size()) + "]";
-                s.complete = false;
-                break;
-            } else {
-                s.roman += it->second;
-                if (code.size() == 1) s.complete = false;
-                else if (at <= 15 && words_.count(s.keys.substr(0, at))) ends.push_back(at);
-            }
-        }
+        auto result = decoder_.convert(s.keys, personalized(ic));
+        s.roman = std::move(result.roman);
+        s.complete = result.complete;
         if (!s.keys.empty()) {
             Text preedit(s.roman, TextFormatFlag::Underline);
             preedit.setCursor(s.roman.size());
@@ -97,14 +117,13 @@ class Engine final : public InputMethodEngine {
             else
                 panel.setPreedit(preedit);
         }
-        if (!ends.empty()) {
+        if (!result.candidates.empty()) {
             auto list = make_unique<CommonCandidateList>();
             list->setPageSize(5);
             list->setSelectionKey(Key::keyListFromString("1 2 3 4 5"));
             list->setCursorPositionAfterPaging(CursorPositionAfterPaging::ResetToFirst);
-            for (auto i = ends.rbegin(); i != ends.rend(); ++i)
-                for (const auto &word : words_.at(s.keys.substr(0, *i)))
-                    list->append<Choice>(this, *i, word);
+            for (auto &item : result.candidates)
+                list->append<Choice>(this, std::move(item));
             list->setGlobalCursorIndex(0);
             panel.setCandidateList(move(list));
         }
@@ -114,13 +133,21 @@ class Engine final : public InputMethodEngine {
 
 public:
     explicit Engine(Instance *instance) {
-        auto sounds = openData("syllables.tsv"), words = openData("words.tsv");
-        string key, value;
-        while (sounds >> key >> value) sounds_[key] = value;
-        while (words >> key >> value) words_[key].push_back(value);
-        if (sounds_.empty() || words_.empty())
-            throw runtime_error("Tsuanlo E3: missing dictionary data");
         instance->inputContextManager().registerProperty("tsuanlo", &state_);
+    }
+
+    void save() override {
+        if (!dirty_) return;
+        if (saveHistory(decoder_.history())) dirty_ = false;
+        else FCITX_WARN() << "Minnan Typing E3: cannot save word counts";
+    }
+
+    void select(InputContext *ic, const tsuanlo::Candidate &item) {
+        if (personalized(ic)) {
+            decoder_.learn(item);
+            dirty_ = true;
+        }
+        commit(ic, item.consumed, item.text);
     }
 
     void commit(InputContext *ic, size_t length, string text) {
@@ -176,7 +203,7 @@ public:
 };
 
 void Choice::select(InputContext *ic) const {
-    engine_->commit(ic, length_, text().toString());
+    engine_->select(ic, item_);
 }
 
 class Factory final : public AddonFactory {

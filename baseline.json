@@ -1,0 +1,17 @@
+{
+  "initials": {
+    "p":"p", "ph":"f", "m":"m", "b":"b", "t":"t", "th":"d",
+    "n":"n", "l":"l", "k":"k", "kh":"q", "g":"g", "ng":"w",
+    "ts":"z", "tsh":"c", "s":"s", "j":"j", "h":"h", "":"o"
+  },
+  "finals": {
+    "a":"a ah ann annh", "b":"in it inn innh", "c":"au auh aunnh",
+    "d":"ai ainn uai uainn", "e":"e eh enn ennh", "f":"er erh erm am ap",
+    "g":"ng ngh erng erngh m mh", "h":"ang ak", "i":"i ih", "j":"an at",
+    "k":"ing ik", "l":"iang iak uang iong iok", "m":"ian iat iam iap",
+    "n":"iau iauh iaunn io ioh", "o":"o oh onn", "p":"ia iah iann iannh",
+    "q":"iu iuh iunn", "r":"uan uat", "s":"ong ok", "t":"ue ueh",
+    "u":"u uh", "v":"ui uih uinn", "w":"ir im ip", "x":"ua uah uann",
+    "y":"un ut", "z":"oo ooh om op"
+  }
+}

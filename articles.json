@@ -1,0 +1,36 @@
+[
+  {
+    "title": "北風佮日頭",
+    "credit": "取材自伊索寓言《北风和太阳》",
+    "lines": [
+      ["有一工，北風佮日頭相爭。", "u tsit-kang pak-huang kah lit-thau sann-tsinn", "有一天，北风和太阳争了起来。"],
+      ["北風講：「我比汝較有力！」", "pak-huang kang gua pi lir kha u-lat", "北风说，自己的力气比太阳大。"],
+      ["日頭笑笑：「汝看，路口有人行過來。」", "lit-thau tshio-tshio lir khuann loo-khau u lang kiann ker-lai", "太阳笑着说，你看，路口有人走过来了。"],
+      ["「伊身軀穿一領厚衫。」", "i sin-khu tsherng tsit nia kau-sann", "他身上穿着一件厚衣裳。"],
+      ["「啥人有法度叫伊脫衫，啥人就贏。」", "siann-lang u huat-too kio i thuat-sann siann-lang tsiu iann", "谁能让他脱下衣裳，谁就赢。"],
+      ["北風出力吹，吹甲樹仔搖來搖去。", "pak-huang tshut-lat tsher tsher kah tshiu-a io-lai io-khir", "北风使劲吹，吹得树都在摇。"],
+      ["風愈大，行路的人愈寒。", "huang lu tua kiann-loo e lang lu kuann", "风越大，行人就越冷。"],
+      ["伊兩手共衫掠緊緊。", "i lerng tshiu kang sann liah kin-kin", "他两手紧紧抓住衣裳。"],
+      ["北風無法度，換日頭來試。", "pak-huang bo huat-too uann lit-thau lai tshi", "北风没辙了，换太阳来试。"],
+      ["日頭一照，行路的人就開始流汗。", "lit-thau tsit tsio kiann-loo e lang tsiu khai-si lau-kuann", "太阳一照，行人就开始流汗。"],
+      ["行無偌久，伊家己共衫脫落來。", "kiann bo lua ku i ka-ki kang sann thuat loh-lai", "没走多久，他自己把衣裳脱了下来。"],
+      ["北風笑笑講：「好，這擺我認輸！」", "pak-huang tshio-tshio kang ho tsit-pai gua lin-su", "北风笑着说，好，这回我认输！"]
+    ]
+  },
+  {
+    "title": "守株待兔",
+    "credit": "取材自《韩非子·五蠹》守株待兔的故事",
+    "lines": [
+      ["有一個人，逐工去做穡。", "u tsit e lang tak-kang khir tsue-sit", "有个人，每天都下地干活。"],
+      ["田邊有大樹，樹跤真好歇睏。", "tshan-pinn u tua-tshiu tshiu-kha tsin ho hioh-khun", "田边有棵大树，树下正好歇脚。"],
+      ["有一工，一隻兔仔走來。", "u tsit-kang tsit tsiah thoo-a tsau-lai", "有一天，一只兔子跑了过来。"],
+      ["一頭撞死佇樹跤。", "tsit thau terng si tir tshiu-kha", "它一头撞死在树下。"],
+      ["伊掠兔仔轉去，心內真歡喜。", "i liah thoo-a terng-khir sim-lai tsin huann-hi", "他把兔子带回家，心里高兴极了。"],
+      ["伊想：「明仔日敢會有兔仔來？」", "i siunn bin-na-lit kann e u thoo-a lai", "他想，明天还会有兔子来吗？"],
+      ["第二工，伊無去做穡。", "te-li kang i bo khir tsue-sit", "第二天，他没去干农活。"],
+      ["伊坐佇樹跤，對早等到暗。", "i tser tir tshiu-kha tui tsa tan kau am", "他坐在树下，从早等到晚。"],
+      ["一工過一工，草生滿田。", "tsit-kang ker tsit-kang tshau sinn mua tshan", "一天又一天，田里长满了草。"],
+      ["兔仔呢？半隻嘛無！", "thoo-a ni puann tsiah ma bo", "兔子呢？半只也没有！"]
+    ]
+  }
+]

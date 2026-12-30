@@ -1,0 +1,18 @@
+请试着读懂下面这句用自定义闽南语键盘输入的消息。请先切分音节，再写出无调台罗，最后推测闽南语汉字和普通话意思。遇到同音或不同腔口的歧义时，请标出不确定之处。
+
+lkcycygctkkausdamiy，lkqcaougcoeoxbo？
+
+编码规则
+
+使用偏泉州腔的 E3 混拼。大小写等价。标点原样保留，连续的字母没有分词。每个音节有两键或三键，省略声调。
+
+第一键为声母。
+B=b C=tsh D=th F=ph G=g H=h J=j K=k L=l M=m N=n O=零声母 P=p Q=kh S=s T=t W=ng Z=ts
+
+第二键为基础拼法。
+A=a E=e I=i O=o U=u P=oo Q=m W=ng S=io D=ia G=iau H=iu X=ue C=ua B=uai N=ui T=au Y=ai K=ir L=er
+
+普通音节打完两键之后，如果紧接的键在下面这张尾码表里，就把它作为第三键附加到本音节。否则从下一音节重新开始。
+E=m R=p X=n V=t U=ng I=k A=nn（鼻化） Y=h
+
+特殊音节里第二键 F 或 J 分别表示 nnh 或元音后的 ngh，第三键再取基础拼法，拼写时把基础拼法放到尾码之前。

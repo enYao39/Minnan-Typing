@@ -1,6 +1,6 @@
 # 闽南语混拼 · E3 试打
 
-用浏览器打开 [index.html](../docs/index.html) 即可离线试打。网页内置 [E3 键表](../mixed-columns.json)，不依赖 Python、服务器或网络。使用英文输入状态，或直接点击键位。网页只在当前页面处理输入，刷新后清空。
+可以[在线试打](https://enyao39.github.io/Minnan-Typing/)，也可以下载后用浏览器打开 [index.html](../docs/index.html) 离线试打。网页内置 [E3 键表](../mixed-columns.json)，不依赖 Python、服务器或网络。使用英文输入状态，或直接点击键位。网页只在当前页面处理输入，刷新后清空。
 
 ## 文章跟打
 
@@ -38,8 +38,18 @@
 
 页面内置字词索引，按汉字和无调读音去重。用 `python3 build_candidates.py --fetch` 可从[列明来源](../NOTICE.md)的《當代泉州音字彙》、台華線頂對照典与 iTaigi 重建。优先试打词和泉州条目，部分字音由字头推断，输入行显示无调台罗，候选只列汉字。使用静态排序和手工补词，尚无整句语境模型。词表的来源、改动和 CC BY-SA 4.0 许可也在网页使用说明内。起引频次未嵌入页面。
 
-## 准备 GitHub Pages
+## 更新 GitHub Pages
 
 从仓库根目录运行 `python3 build_pages.py`，脚本离线校验篇章和词表，更新 `docs/` 并生成 `minnan-typing-pages.zip`。解压后打开 `index.html` 即可试打。压缩包还带有 `.nojekyll`、许可全文与署名。个人词频、开发缓存和插件不会打包。
 
-当前页面和 ZIP 含来稿歌词，先确认公开使用这些文字的权限。决定公开时，在 GitHub 仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，来源选 `main` 和 `/docs`，再保存。详见 [GitHub Pages 发布来源说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。本地生成压缩包不会启用发布。
+本仓库从 `gh-pages` 分支的根目录发布。这个分支只包含 `main` 中 `docs/` 的内容。更新 `main` 不会自动替换线上页面。发布前请核对内置文本的分发授权。
+
+维护者在 `main` 上重新生成页面、通过测试并提交推送后，可以在仓库根目录执行以下命令，把已提交的网页同步到发布分支。推送后可查看 [Pages 部署状态](https://github.com/enYao39/Minnan-Typing/actions/workflows/pages/pages-build-deployment)。
+
+```sh
+git fetch origin gh-pages &&
+site=$(git commit-tree main:docs -p origin/gh-pages -m "更新试打页 $(git rev-parse --short main)") &&
+git push origin "$site:refs/heads/gh-pages"
+```
+
+若要手动配置，打开 **Settings → Pages**，选择 **Deploy from a branch**，分支选 `gh-pages`，目录选 `/(root)`。详见 [GitHub Pages 发布来源说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
